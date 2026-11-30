@@ -54,6 +54,17 @@ export async function logHouseholdCredits(input: {
 }) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // The household id often comes from the request: only book usage against a
+    // household the acting user actually belongs to.
+    if (input.userId) {
+      const { data: member } = await supabaseAdmin
+        .from("household_members")
+        .select("id")
+        .eq("household_id", input.householdId)
+        .eq("user_id", input.userId)
+        .maybeSingle();
+      if (!member) return;
+    }
     await supabaseAdmin.from("credit_usage").insert({
       household_id: input.householdId,
       user_id: input.userId ?? null,

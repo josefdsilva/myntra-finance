@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { isAllowedPushEndpoint } from "./push-endpoint";
 
 export const getVapidPublicKey = createServerFn({ method: "GET" }).handler(async () => {
   return { key: process.env.VAPID_PUBLIC_KEY ?? "" };
@@ -11,7 +12,7 @@ export const subscribePush = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
       .object({
-        endpoint: z.string().url(),
+        endpoint: z.string().url().max(2000).refine(isAllowedPushEndpoint, "Unsupported push service"),
         p256dh: z.string().min(1),
         auth: z.string().min(1),
         user_agent: z.string().max(500).optional().nullable(),

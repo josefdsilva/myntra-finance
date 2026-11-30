@@ -184,11 +184,15 @@ export const resetHousehold = createServerFn({ method: "POST" })
     }
 
     // Atomic wipe + reset onboarded_at.
-    const { error: rErr } = await supabase.rpc("reset_household", { hh: data.household_id });
+    // The wipe is server-only: it runs with the verified owner's id.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: rErr } = await supabaseAdmin.rpc(
+      "reset_household" as never,
+      { hh: data.household_id, p_owner: userId } as never,
+    );
     if (rErr) throw rErr;
 
     // Re-seed the default projects a fresh space starts with.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("buckets")
       .insert(defaultBucketsFor().map((b) => ({ ...b, household_id: data.household_id })));
@@ -363,6 +367,16 @@ export const createHousehold = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Bynku is household-only now — every space is personal.
     const kind = "personal" as const;
+
+    // Beta gate: creating a household requires a redeemed beta code, unless the
+    // account was already admitted by being invited into a household.
+    const [{ data: betaRow }, { data: anyMembership }] = await Promise.all([
+      supabaseAdmin.from("beta_members").select("user_id").eq("user_id", userId).maybeSingle(),
+      supabaseAdmin.from("household_members").select("id").eq("user_id", userId).limit(1),
+    ]);
+    if (!betaRow && !(anyMembership ?? []).length) {
+      throw new Error("BETA_CODE_REQUIRED: Redeem a beta code before creating a household.");
+    }
 
     const PERSONAL_LIMIT = 1;
     const { data: owned, error: countErr } = await supabaseAdmin

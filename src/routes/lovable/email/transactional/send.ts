@@ -106,6 +106,16 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
         // to always send to a fixed address (e.g., site owner from env var).
         const effectiveRecipient = template.to || recipientEmail
 
+        // A signed-in caller may only send to their own address (or to the
+        // template's fixed recipient) — never probe or mail arbitrary addresses.
+        if (
+          !template.to &&
+          recipientEmail &&
+          String(recipientEmail).trim().toLowerCase() !== (user.email ?? '').toLowerCase()
+        ) {
+          return Response.json({ error: 'Forbidden' }, { status: 403 })
+        }
+
         if (!effectiveRecipient) {
           return Response.json(
             {

@@ -7,7 +7,11 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/coach-daily")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const { authenticateCronRequest } = await import("@/integrations/supabase/cron-auth");
+        const denied = await authenticateCronRequest(request);
+        if (denied) return denied;
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { runCoachForHousehold } = await import("@/lib/coach-runner.server");
 

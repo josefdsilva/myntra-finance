@@ -14,6 +14,10 @@ export const Route = createFileRoute("/api/public/hooks/cycle-start")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { authenticateCronRequest } = await import("@/integrations/supabase/cron-auth");
+        const denied = await authenticateCronRequest(request);
+        if (denied) return denied;
+
         const url = new URL(request.url);
         const force = url.searchParams.get("force") === "1";
 
@@ -160,7 +164,7 @@ export const Route = createFileRoute("/api/public/hooks/cycle-start")({
           details.push({ user_id: p.user_id, cycleStart: cycle.start.toISOString(), plans: plans.length, emailQueued });
         }
 
-        return Response.json({ sent, details });
+        return Response.json({ sent, processed: details.length });
       },
     },
   },

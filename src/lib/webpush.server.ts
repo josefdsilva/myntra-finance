@@ -2,6 +2,8 @@
  * Minimal Web Push (RFC 8291 + RFC 8188 aes128gcm) + VAPID (RFC 8292) using WebCrypto.
  * Runs on the Cloudflare Worker runtime — no Node crypto needed.
  */
+import { isAllowedPushEndpoint } from "./push-endpoint";
+
 
 function b64urlDecode(s: string): Uint8Array {
   let t = s.replace(/-/g, "+").replace(/_/g, "/");
@@ -154,6 +156,10 @@ export async function sendWebPush(
   payload: object | string,
 ): Promise<SendResult> {
   const raw = typeof payload === "string" ? payload : JSON.stringify(payload);
+  // Stored endpoints are caller-writable: only ever contact real push services.
+  if (!isAllowedPushEndpoint(sub.endpoint)) {
+    return { ok: false, status: 0, expired: true, error: "unsupported push service" };
+  }
   try {
     const body = await encryptForSubscription(new TextEncoder().encode(raw), sub.p256dh, sub.auth);
     const authorization = await vapidAuthorization(sub.endpoint);
@@ -169,14 +175,14 @@ export async function sendWebPush(
     });
     if (res.ok) return { ok: true };
     const expired = res.status === 404 || res.status === 410;
-    const text = await res.text().catch(() => "");
-    return { ok: false, status: res.status, expired, error: text };
+    // Never relay the remote body to callers.
+    return { ok: false, status: res.status, expired, error: `push service returned ${res.status}` };
   } catch (e) {
     return {
       ok: false,
       status: 0,
       expired: false,
-      error: e instanceof Error ? e.message : String(e),
+      error: "push request failed",
     };
   }
 }

@@ -52,6 +52,9 @@ export async function snapshotCycleCore(
     .select("kind, baseline_budget, adults, children, country")
     .eq("id", householdId)
     .maybeSingle();
+  // `sb` is the caller's client: RLS hides the household from non-members, and
+  // the snapshot below is written with elevated rights, so stop here.
+  if (!hh) throw new Error("Household not found");
   const baseline = Number(hh?.baseline_budget ?? 0);
 
   const [
@@ -298,7 +301,9 @@ export async function snapshotCycleCore(
     non_essential_ratio: superfluousShare != null ? superfluousShare * 100 : null,
   };
 
-  const { error } = await sb.from("cycle_metrics").upsert(
+  // Members can only read cycle_metrics; the server-computed row is written here.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("cycle_metrics").upsert(
     {
       household_id: householdId,
       kind: row.kind,

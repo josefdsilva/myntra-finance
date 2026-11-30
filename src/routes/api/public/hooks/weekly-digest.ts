@@ -6,6 +6,10 @@ export const Route = createFileRoute("/api/public/hooks/weekly-digest")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { authenticateCronRequest } = await import("@/integrations/supabase/cron-auth");
+        const denied = await authenticateCronRequest(request);
+        if (denied) return denied;
+
         // Optional force override for manual triggering: ?force=1
         const url = new URL(request.url);
         const force = url.searchParams.get("force") === "1";
@@ -258,10 +262,9 @@ export const Route = createFileRoute("/api/public/hooks/weekly-digest")({
             payload_hash: `weekly:${weekStart.toISOString().slice(0, 10)}`,
           });
 
-          details.push({ user_id: p.user_id, devices: list.length, spentLast, receivedLast, emailQueued });
         }
 
-        return Response.json({ sent, details });
+        return Response.json({ sent });
       },
     },
   },
