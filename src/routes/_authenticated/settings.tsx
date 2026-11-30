@@ -53,11 +53,12 @@ import {
 import { impliedAnnualRate, scheduleSummary, monthlyRateFromTaeg } from "@/lib/amortization";
 import { differenceInCalendarMonths } from "date-fns";
 import { toast } from "sonner";
-import { Plus, Trash2, Mail, Copy, Check, Zap, AlertTriangle, Sparkles, Users } from "lucide-react";
+import { Plus, Trash2, Mail, Copy, Check, Pencil, X, Zap, AlertTriangle, Sparkles, Users } from "lucide-react";
 import { TOUR_OPEN_EVENT } from "@/components/app-tour";
 import { NotificationSettings } from "@/components/notification-settings";
 import { DangerZone } from "@/components/danger-zone";
 import { StatementImportButton } from "@/components/statement-import-flow";
+import { parseAmount } from "@/lib/statement-import";
 import { LanguageSettings } from "@/components/language-settings";
 import { ValuesPicker } from "@/components/values-picker";
 import { PeopleEditor } from "@/components/people-editor";
@@ -1033,7 +1034,7 @@ function CadenceLineValue({
 }) {
   const { short } = useCadenceMaps();
   return (
-    <div className="flex flex-col items-end leading-tight">
+    <span className="flex flex-col items-end leading-tight">
       <span className="tabular-nums font-medium">
         {money(nativeAmount)}
         {short[cadence]}
@@ -1044,7 +1045,7 @@ function CadenceLineValue({
           {short[cycle]}
         </span>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -1279,6 +1280,9 @@ export function FixedExpensesSection({
   const categoryOptions = catNames.length ? catNames : ["housing", "other"];
   const [category, setCategory] = useState("housing");
   const [intent, setIntent] = useState<IntentLevel>(() => defaultIntentForCategory("housing"));
+  const [editingAmountId, setEditingAmountId] = useState<string | null>(null);
+  const [amountDraft, setAmountDraft] = useState("");
+  const [savingAmountId, setSavingAmountId] = useState<string | null>(null);
   const applyCategory = (v: string) => {
     setCategory(v);
     setIntent(defaultIntentForCategory(v));
@@ -1368,6 +1372,54 @@ export function FixedExpensesSection({
     refetch();
     invalidateHouseholdData(qc);
   }
+
+  const parsedAmountDraft = parseAmount(amountDraft);
+  const amountDraftValid = parsedAmountDraft != null && parsedAmountDraft >= 0;
+
+  function beginAmountEdit(r: {
+    id: string;
+    native_amount: number | string | null;
+    monthly_amount: number | string;
+  }) {
+    setEditingAmountId(r.id);
+    setAmountDraft((Number(r.native_amount ?? r.monthly_amount) || 0).toFixed(2));
+  }
+
+  // Update an amount in place while preserving the cost's category, cadence and
+  // need-level. The server recalculates its monthly equivalent from the cadence.
+  async function saveRowAmount(r: {
+    id: string;
+    label: string;
+    category: string | null;
+    native_amount: number | string | null;
+    monthly_amount: number | string;
+    cadence: string | null;
+    intent?: string | null;
+  }) {
+    if (!amountDraftValid || parsedAmountDraft == null || savingAmountId) return;
+    setSavingAmountId(r.id);
+    try {
+      await upsert({
+        data: {
+          id: r.id,
+          household_id: householdId,
+          label: r.label,
+          category: r.category ?? null,
+          native_amount: parsedAmountDraft,
+          cadence: (r.cadence as Cadence) ?? "monthly",
+          intent: (r.intent as IntentLevel) ?? defaultIntentForCategory(r.category ?? "other"),
+        },
+      });
+      setEditingAmountId(null);
+      await refetch();
+      qc.invalidateQueries({ queryKey: ["fixed-total", householdId] });
+      qc.invalidateQueries({ queryKey: ["household"] });
+      invalidateHouseholdData(qc);
+    } finally {
+      setSavingAmountId(null);
+    }
+  }
+
   async function remove(id: string) {
     await del({ data: { id } });
     refetch();
@@ -1431,21 +1483,78 @@ export function FixedExpensesSection({
                   </Select>
                 </div>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <CadenceLineValue
-                  nativeAmount={Number(r.native_amount ?? r.monthly_amount)}
-                  monthlyAmount={Number(r.monthly_amount)}
-                  cadence={(r.cadence as Cadence) ?? "monthly"}
-                  cycle={cycle}
-                />
-                <Button
-                  aria-label={t("common.delete")}
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => remove(r.id)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {editingAmountId === r.id ? (
+                  <div className="flex items-center gap-1">
+                    <Input
+                      autoFocus
+                      inputMode="decimal"
+                      aria-label={`${t("common.edit")}: ${r.label}`}
+                      aria-invalid={!amountDraftValid}
+                      className="h-8 w-24 px-2 text-right tabular-nums"
+                      value={amountDraft}
+                      onChange={(e) => setAmountDraft(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void saveRowAmount(r);
+                        } else if (e.key === "Escape") {
+                          setEditingAmountId(null);
+                        }
+                      }}
+                    />
+                    <span className="w-7 text-xs text-muted-foreground">
+                      {cadenceMaps.short[(r.cadence as Cadence) ?? "monthly"]}
+                    </span>
+                    <Button
+                      aria-label={t("common.save")}
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      disabled={!amountDraftValid || savingAmountId === r.id}
+                      onClick={() => void saveRowAmount(r)}
+                    >
+                      <Check className="size-4" />
+                    </Button>
+                    <Button
+                      aria-label={t("common.cancel")}
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      disabled={savingAmountId === r.id}
+                      onClick={() => setEditingAmountId(null)}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    aria-label={`${t("common.edit")}: ${r.label}`}
+                    title={t("common.edit")}
+                    className="group h-auto gap-1 px-1.5 py-1"
+                    onClick={() => beginAmountEdit(r)}
+                  >
+                    <CadenceLineValue
+                      nativeAmount={Number(r.native_amount ?? r.monthly_amount)}
+                      monthlyAmount={Number(r.monthly_amount)}
+                      cadence={(r.cadence as Cadence) ?? "monthly"}
+                      cycle={cycle}
+                    />
+                    <Pencil className="size-3.5 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" />
+                  </Button>
+                )}
+                {editingAmountId !== r.id && (
+                  <Button
+                    aria-label={t("common.delete")}
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => remove(r.id)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                )}
               </div>
             </li>
           ))}
