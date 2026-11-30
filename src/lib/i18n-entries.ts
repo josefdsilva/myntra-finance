@@ -4804,6 +4804,71 @@ export const ENTRIES = {
     fr: "Hors de la comparaison des dépenses, qui ne couvre que la consommation courante : {list}. L'épargne et les investissements alimentent plutôt votre patrimoine net.",
   },
 
+  // Danger zone: "Clear past history" (remove activity, keep the setup).
+  "danger.clear.title": {
+    en: "Clear past history",
+    pt: "Limpar o histórico",
+    es: "Borrar el historial",
+    de: "Verlauf löschen",
+    fr: "Effacer l'historique",
+  },
+  "danger.clear.body": {
+    en: "Coming back after a break? Remove the past activity in {name} and pick up from today. Your setup stays: recurring income, fixed costs, debts, projects with their balances, plans and targets.",
+    pt: "De volta após uma pausa? Remova a atividade passada em {name} e retome a partir de hoje. A configuração mantém-se: rendimentos recorrentes, custos fixos, dívidas, projetos com os seus saldos, planos e metas.",
+    es: "¿De vuelta tras una pausa? Elimina la actividad pasada de {name} y retoma desde hoy. Tu configuración se mantiene: ingresos recurrentes, gastos fijos, deudas, proyectos con sus saldos, planes y metas.",
+    de: "Zurück nach einer Pause? Entferne die bisherige Aktivität in {name} und mach ab heute weiter. Deine Einrichtung bleibt: wiederkehrende Einnahmen, Fixkosten, Schulden, Projekte mit ihren Salden, Pläne und Ziele.",
+    fr: "De retour après une pause ? Supprimez l'activité passée de {name} et reprenez à partir d'aujourd'hui. Votre configuration reste : revenus récurrents, charges fixes, dettes, projets avec leurs soldes, plans et objectifs.",
+  },
+  "danger.clear.button": {
+    en: "Clear history",
+    pt: "Limpar histórico",
+    es: "Borrar historial",
+    de: "Verlauf löschen",
+    fr: "Effacer l'historique",
+  },
+  "danger.clear.confirmTitle": {
+    en: "Clear the past history of {name}?",
+    pt: "Limpar o histórico de {name}?",
+    es: "¿Borrar el historial de {name}?",
+    de: "Verlauf von {name} löschen?",
+    fr: "Effacer l'historique de {name} ?",
+  },
+  "danger.clear.confirmBody": {
+    en: "This permanently deletes all recorded income and expenses with their receipts, project funding and money movements, past cycle reports and old coach tips. Each project keeps its current balance as its new starting balance. Export your data first if you want a copy. This cannot be undone.",
+    pt: "Isto elimina permanentemente todos os rendimentos e despesas registados e os respetivos recibos, o financiamento de projetos e movimentos de dinheiro, os relatórios de ciclos passados e as dicas antigas do coach. Cada projeto mantém o saldo atual como novo saldo inicial. Exporte os seus dados antes, se quiser uma cópia. Não pode ser anulado.",
+    es: "Esto elimina de forma permanente todos los ingresos y gastos registrados con sus recibos, las aportaciones a proyectos y movimientos de dinero, los informes de ciclos pasados y los consejos antiguos del coach. Cada proyecto conserva su saldo actual como nuevo saldo inicial. Exporta tus datos antes si quieres una copia. No se puede deshacer.",
+    de: "Dies löscht dauerhaft alle erfassten Einnahmen und Ausgaben samt Belegen, Projekteinzahlungen und Geldbewegungen, vergangene Zyklusberichte und alte Coach-Tipps. Jedes Projekt behält seinen aktuellen Saldo als neuen Startsaldo. Exportiere deine Daten vorher, wenn du eine Kopie möchtest. Das kann nicht rückgängig gemacht werden.",
+    fr: "Cela supprime définitivement tous les revenus et dépenses enregistrés avec leurs reçus, les versements aux projets et mouvements d'argent, les rapports des cycles passés et les anciens conseils du coach. Chaque projet conserve son solde actuel comme nouveau solde de départ. Exportez vos données avant si vous voulez une copie. Cette action est irréversible.",
+  },
+  "danger.clear.confirmLabel": {
+    en: "Type CLEAR to confirm",
+    pt: "Escreva CLEAR para confirmar",
+    es: "Escribe CLEAR para confirmar",
+    de: "Gib CLEAR zur Bestätigung ein",
+    fr: "Saisissez CLEAR pour confirmer",
+  },
+  "danger.clear.action": {
+    en: "Clear history",
+    pt: "Limpar histórico",
+    es: "Borrar historial",
+    de: "Verlauf löschen",
+    fr: "Effacer l'historique",
+  },
+  "danger.clear.done": {
+    en: "Past history cleared. You're starting from today.",
+    pt: "Histórico limpo. Recomeça a partir de hoje.",
+    es: "Historial borrado. Empiezas desde hoy.",
+    de: "Verlauf gelöscht. Du startest ab heute.",
+    fr: "Historique effacé. Vous repartez d'aujourd'hui.",
+  },
+  "danger.clear.failed": {
+    en: "Could not clear the history.",
+    pt: "Não foi possível limpar o histórico.",
+    es: "No se pudo borrar el historial.",
+    de: "Der Verlauf konnte nicht gelöscht werden.",
+    fr: "Impossible d'effacer l'historique.",
+  },
+
   // Danger zone: "Start fresh" (wipe household data, re-run onboarding).
   "danger.reset.title": {
     en: "Start fresh",

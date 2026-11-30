@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { AlertTriangle, Download, RotateCcw } from "lucide-react";
+import { AlertTriangle, Download, Eraser, RotateCcw } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -11,7 +11,7 @@ import {
   exportMyData,
   leaveHousehold,
 } from "@/lib/privacy.functions";
-import { resetHousehold } from "@/lib/household.functions";
+import { clearHouseholdHistory, resetHousehold } from "@/lib/household.functions";
 import { setActiveHouseholdId } from "@/lib/active-household";
 import { useT } from "@/lib/i18n";
 
@@ -57,6 +57,7 @@ export function DangerZone({ householdId, householdName, role }: Props) {
       </CardHeader>
       <CardContent className="space-y-4">
         <ExportDataRow />
+        {isOwner && <ClearHistoryRow householdId={householdId} householdName={householdName} />}
         {isOwner && <StartFreshRow householdId={householdId} householdName={householdName} />}
         <LeaveHouseholdRow householdId={householdId} householdName={householdName} />
         {isOwner && (
@@ -150,6 +151,74 @@ function LeaveHouseholdRow({
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction disabled={busy} onClick={onLeave}>
               {t("danger.leave.confirmAction")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </RowShell>
+  );
+}
+
+function ClearHistoryRow({
+  householdId,
+  householdName,
+}: {
+  householdId: string;
+  householdName: string;
+}) {
+  const clear = useServerFn(clearHouseholdHistory);
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const t = useT();
+
+  async function onClear() {
+    setBusy(true);
+    try {
+      await clear({ data: { household_id: householdId, confirm: "CLEAR" } });
+      toast.success(t("danger.clear.done"));
+      // Full reload so every cached figure is rebuilt from the clean slate.
+      window.location.href = "/dashboard";
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("danger.clear.failed"));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <RowShell
+      title={t("danger.clear.title")}
+      body={t("danger.clear.body", { name: householdName })}
+      danger
+    >
+      <AlertDialog onOpenChange={() => setConfirm("")}>
+        <AlertDialogTrigger asChild>
+          <Button variant="destructive" size="sm">
+            <Eraser className="size-4" /> {t("danger.clear.button")}
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("danger.clear.confirmTitle", { name: householdName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("danger.clear.confirmBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="confirm-clear">{t("danger.clear.confirmLabel")}</Label>
+            <Input
+              id="confirm-clear"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="CLEAR"
+              autoComplete="off"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy || confirm !== "CLEAR"}
+              onClick={onClear}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("danger.clear.action")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

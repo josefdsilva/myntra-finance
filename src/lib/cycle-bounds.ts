@@ -68,9 +68,28 @@ export async function fetchCycleBoundsById(
  * Time-driven spaces have fiscal periods stretching infinitely into the past, so
  * without this floor a brand-new space would "inherit" a year of empty cycles.
  */
+/**
+ * Pure floor rule: a household's history starts at its oldest entry or when it
+ * was created, whichever is earlier — but never before the moment its owner
+ * cleared the past history.
+ */
+export function historyFloorFrom(p: {
+  createdAt?: string | null;
+  historyStart?: string | null;
+  firstEntryAt?: string | null;
+}): Date | null {
+  const candidates: number[] = [];
+  if (p.createdAt) candidates.push(new Date(p.createdAt).getTime());
+  if (p.firstEntryAt) candidates.push(new Date(p.firstEntryAt).getTime());
+  const cleared = p.historyStart ? new Date(p.historyStart).getTime() : null;
+  if (!candidates.length) return cleared === null ? null : new Date(cleared);
+  const floor = Math.min(...candidates);
+  return new Date(cleared === null ? floor : Math.max(floor, cleared));
+}
+
 async function spaceHistoryFloor(sb: SupabaseClient, householdId: string): Promise<Date | null> {
   const [{ data: hh }, { data: firstEntry }] = await Promise.all([
-    sb.from("households").select("created_at, onboarded_at").eq("id", householdId).maybeSingle(),
+    sb.from("households").select("created_at, history_start").eq("id", householdId).maybeSingle(),
     sb
       .from("expenses")
       .select("occurred_at")
@@ -79,13 +98,12 @@ async function spaceHistoryFloor(sb: SupabaseClient, householdId: string): Promi
       .limit(1)
       .maybeSingle(),
   ]);
-  const candidates: number[] = [];
-  const created = (hh as { created_at?: string } | null)?.created_at;
-  if (created) candidates.push(new Date(created).getTime());
-  const first = (firstEntry as { occurred_at?: string } | null)?.occurred_at;
-  if (first) candidates.push(new Date(first).getTime());
-  if (!candidates.length) return null;
-  return new Date(Math.min(...candidates));
+  const h = hh as { created_at?: string; history_start?: string | null } | null;
+  return historyFloorFrom({
+    createdAt: h?.created_at ?? null,
+    historyStart: h?.history_start ?? null,
+    firstEntryAt: (firstEntry as { occurred_at?: string } | null)?.occurred_at ?? null,
+  });
 }
 
 /**

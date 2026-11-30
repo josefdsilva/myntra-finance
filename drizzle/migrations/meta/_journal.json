@@ -8,6 +8,13 @@
       "when": 1796034272326,
       "tag": "0000_security_hardening_coach_metrics_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796036233596,
+      "tag": "0001_clear_household_history",
+      "breakpoints": true
     }
   ]
 }

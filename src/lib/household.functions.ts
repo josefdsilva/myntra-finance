@@ -204,6 +204,56 @@ export const resetHousehold = createServerFn({ method: "POST" })
   });
 
 /**
+ * "Clear past history": removes recorded activity (entries, funding history,
+ * cycle reports, old tips) but keeps the whole setup — recurring income, fixed
+ * costs, debts, projects (with their current balance), plans and targets — so a
+ * household that paused for a while can resume without a gap.
+ */
+export const clearHouseholdHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ household_id: z.string().uuid(), confirm: z.literal("CLEAR") }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context;
+
+    const { data: membership, error: mErr } = await supabase
+      .from("household_members")
+      .select("role")
+      .eq("household_id", data.household_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (mErr) throw mErr;
+    if (!membership || membership.role !== "owner") {
+      throw new Error("Only a household owner can clear the household history.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Receipt files attached to entries that are about to be removed.
+    const { data: files } = await supabaseAdmin
+      .from("invoices")
+      .select("path, expense_id, settlement_id")
+      .eq("household_id", data.household_id);
+    const paths = (files ?? [])
+      .filter((f) => f.expense_id || f.settlement_id)
+      .map((f) => f.path);
+
+    const { error: rErr } = await supabaseAdmin.rpc(
+      "clear_household_history" as never,
+      { hh: data.household_id, p_owner: userId } as never,
+    );
+    if (rErr) throw rErr;
+
+    if (paths.length) {
+      // Best effort: the records are gone either way.
+      await supabaseAdmin.storage.from("invoices").remove(paths).catch(() => {});
+    }
+
+    return { ok: true };
+  });
+
+/**
  * Redeem a beta access code. Delegates to the redeem_beta_code database function,
  * which throttles attempts (max 3 per hour), validates the code against the
  * beta_codes table, and admits the caller only if the code still has a free seat.

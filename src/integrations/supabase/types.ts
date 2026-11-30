@@ -1398,6 +1398,7 @@ export type Database = {
           cycle_anchor_date: string | null
           cycle_anchor_income_id: string | null
           cycle_mode: string
+          history_start: string | null
           id: string
           is_synthetic: boolean
           kind: string
@@ -1422,6 +1423,7 @@ export type Database = {
           cycle_anchor_date?: string | null
           cycle_anchor_income_id?: string | null
           cycle_mode?: string
+          history_start?: string | null
           id?: string
           is_synthetic?: boolean
           kind?: string
@@ -1446,6 +1448,7 @@ export type Database = {
           cycle_anchor_date?: string | null
           cycle_anchor_income_id?: string | null
           cycle_mode?: string
+          history_start?: string | null
           id?: string
           is_synthetic?: boolean
           kind?: string
@@ -2244,6 +2247,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      clear_household_history: {
+        Args: { hh: string; p_owner: string }
+        Returns: undefined
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
