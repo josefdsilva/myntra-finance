@@ -859,6 +859,9 @@ export function VariableEstimatesSection({ householdId }: { householdId: string 
   const { names: catNames } = useCategoryNames(householdId);
   const categoryOptions = catNames.length ? catNames : ["groceries", "other"];
   const [category, setCategory] = useState("groceries");
+  const [editingAmountId, setEditingAmountId] = useState<string | null>(null);
+  const [amountDraft, setAmountDraft] = useState("");
+  const [savingAmountId, setSavingAmountId] = useState<string | null>(null);
 
   useEffect(() => {
     if (categoryOptions.length && !categoryOptions.includes(category)) {
@@ -905,6 +908,42 @@ export function VariableEstimatesSection({ householdId }: { householdId: string 
     invalidateHouseholdData(qc);
   }
 
+  const parsedAmountDraft = parseAmount(amountDraft);
+  const amountDraftValid = parsedAmountDraft != null && parsedAmountDraft >= 0;
+
+  function beginAmountEdit(r: { id: string; monthly_amount: number | string }) {
+    setEditingAmountId(r.id);
+    setAmountDraft((Number(r.monthly_amount) || 0).toFixed(2));
+  }
+
+  async function saveRowAmount(r: {
+    id: string;
+    label: string;
+    category: string | null;
+    monthly_amount: number | string;
+  }) {
+    if (!amountDraftValid || parsedAmountDraft == null || savingAmountId) return;
+    setSavingAmountId(r.id);
+    try {
+      await upsert({
+        data: {
+          id: r.id,
+          household_id: householdId,
+          label: r.label,
+          category: r.category ?? null,
+          monthly_amount: parsedAmountDraft,
+        },
+      });
+      setEditingAmountId(null);
+      await refetch();
+      qc.invalidateQueries({ queryKey: ["variable-estimates-total", householdId] });
+      qc.invalidateQueries({ queryKey: ["household"] });
+      invalidateHouseholdData(qc);
+    } finally {
+      setSavingAmountId(null);
+    }
+  }
+
   const total = (rows ?? []).reduce((s, r) => s + Number(r.monthly_amount), 0);
 
   return (
@@ -938,16 +977,70 @@ export function VariableEstimatesSection({ householdId }: { householdId: string 
                   />
                 </div>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="tabular-nums font-medium">{money(r.monthly_amount)}</span>
-                <Button
-                  aria-label={t("common.delete")}
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => remove(r.id)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {editingAmountId === r.id ? (
+                  <div className="flex items-center gap-1">
+                    <Input
+                      autoFocus
+                      inputMode="decimal"
+                      aria-label={`${t("common.edit")}: ${r.label}`}
+                      aria-invalid={!amountDraftValid}
+                      className="h-8 w-24 px-2 text-right tabular-nums"
+                      value={amountDraft}
+                      onChange={(e) => setAmountDraft(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void saveRowAmount(r);
+                        } else if (e.key === "Escape") {
+                          setEditingAmountId(null);
+                        }
+                      }}
+                    />
+                    <Button
+                      aria-label={t("common.save")}
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      disabled={!amountDraftValid || savingAmountId === r.id}
+                      onClick={() => void saveRowAmount(r)}
+                    >
+                      <Check className="size-4" />
+                    </Button>
+                    <Button
+                      aria-label={t("common.cancel")}
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      disabled={savingAmountId === r.id}
+                      onClick={() => setEditingAmountId(null)}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    aria-label={`${t("common.edit")}: ${r.label}`}
+                    title={t("common.edit")}
+                    className="group h-auto gap-1 px-1.5 py-1"
+                    onClick={() => beginAmountEdit(r)}
+                  >
+                    <span className="tabular-nums font-medium">{money(r.monthly_amount)}</span>
+                    <Pencil className="size-3.5 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" />
+                  </Button>
+                )}
+                {editingAmountId !== r.id && (
+                  <Button
+                    aria-label={t("common.delete")}
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => remove(r.id)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                )}
               </div>
             </li>
           ))}
