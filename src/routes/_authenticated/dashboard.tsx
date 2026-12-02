@@ -1,3 +1,4 @@
+import { projectMonthlyNeed } from "@/lib/project-need";
 import { pageMeta } from "@/lib/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import {
   incomesQuery,
   fixedExpensesQuery,
   debtsQuery,
+  projectContributionsQuery,
 } from "@/lib/household-queries";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -414,23 +416,14 @@ function Dashboard() {
 
 
 
-  function monthsUntil(dateStr: string | null): number {
-    if (!dateStr) return 1;
-    const t = new Date(dateStr);
-    const n = new Date();
-    const m =
-      (t.getFullYear() - n.getFullYear()) * 12 +
-      (t.getMonth() - n.getMonth()) +
-      (t.getDate() >= n.getDate() ? 0 : -1) +
-      1;
-    return Math.max(1, m);
-  }
+  const { data: projectContributions } = useQuery({
+    ...projectContributionsQuery(householdId ?? ""),
+    enabled: !!householdId,
+  });
   function bucketMonthly(b: (typeof buckets)[number]): number {
-    const v = Number(b.target_value);
-    if (b.target_type === "pct_surplus") return (surplus * v) / 100;
-    if (b.target_type === "fixed_monthly") return v;
-    if (b.target_type === "fixed_yearly") return v / 12;
-    return v / monthsUntil(b.target_deadline);
+    // Dated goals only need the gap still to save, not the whole target.
+    const saved = Number(b.initial_balance ?? 0) + (projectContributions?.[b.id] ?? 0);
+    return projectMonthlyNeed(b, surplus, saved);
   }
   const totalAllocated = buckets.reduce((s, b) => s + bucketMonthly(b), 0);
   const inJeopardy = overspendAmount > 0 && totalAllocated > 0;

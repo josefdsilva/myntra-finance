@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchCycleBoundsById } from "@/lib/cycle-bounds";
+import { projectContributionsQuery } from "@/lib/household-queries";
+import { projectMonthlyNeed } from "@/lib/project-need";
 import { confirmBucketAllocation } from "@/lib/bucket-allocations.functions";
 import { money } from "@/lib/format";
 import { Loader2, PiggyBank, Wallet, CreditCard, Sparkles, ShieldCheck } from "lucide-react";
@@ -27,6 +29,7 @@ type Bucket = {
   target_value: number;
   target_deadline: string | null;
   color: string | null;
+  initial_balance: number | string | null;
   kind: "savings" | "emergency" | "investment" | null;
 };
 
@@ -83,17 +86,20 @@ export function IncomeAllocationSuggestion({
     enabled: open && !!householdId && !!period && !!cycle,
     queryKey: ["income-suggestion", householdId, period],
     queryFn: async () => {
-      const [buckets, allocs, debts, hh, spent] = await Promise.all([
+      const [buckets, allocs, debts, hh, spent, contributions] = await Promise.all([
         supabase
           .from("buckets")
-          .select("id, name, target_type, target_value, target_deadline, color, kind")
+          .select("id, name, target_type, target_value, target_deadline, color, kind, initial_balance")
           .eq("household_id", householdId)
           .order("sort_order"),
         supabase
           .from("bucket_allocations")
           .select("bucket_id, amount")
           .eq("household_id", householdId)
-          .eq("period", period!),
+          // Funding made inside this cycle's dates, whatever key it was saved
+          // under: a cycle whose start date is corrected later keeps its funding.
+          .gte("confirmed_at", cycle!.start.toISOString())
+          .lt("confirmed_at", cycle!.end.toISOString()),
         supabase
           .from("debts")
           .select("id, label, monthly_amount, taeg_pct, principal_remaining")
@@ -105,6 +111,7 @@ export function IncomeAllocationSuggestion({
           .eq("household_id", householdId)
           .gte("occurred_at", cycle!.start.toISOString())
           .lt("occurred_at", cycle!.end.toISOString()),
+        projectContributionsQuery(householdId).queryFn(),
       ]);
       const spentSoFar = (spent.data ?? [])
         .filter((r) => r.kind !== "income")
@@ -115,26 +122,19 @@ export function IncomeAllocationSuggestion({
         debts: (debts.data ?? []) as Debt[],
         baseline: Number(hh.data?.baseline_budget ?? 0),
         spentSoFar,
+        contributions,
       };
     },
   });
 
 
   // Estimate a monthly target per bucket (matches the allocations page math)
-  const computeMonthly = (b: Bucket, surplus: number): number => {
-    const v = Number(b.target_value);
-    if (b.target_type === "pct_surplus") return (surplus * v) / 100;
-    if (b.target_type === "fixed_monthly") return v;
-    if (b.target_type === "fixed_yearly") return v / 12;
-    if (b.target_type === "goal_by_date" && b.target_deadline) {
-      const target = new Date(b.target_deadline);
-      const months = Math.max(
-        1,
-        (target.getFullYear() - now.getFullYear()) * 12 + (target.getMonth() - now.getMonth()) + 1,
-      );
-      return v / months;
-    }
-    return v;
+  // A dated goal only needs the gap still to save, measured from what the
+  // project held when this cycle began (this cycle's funding is subtracted
+  // separately below, so it must not be counted twice).
+  const computeMonthly = (b: Bucket, surplus: number, movedThisCycle: number): number => {
+    const savedNow = Number(b.initial_balance ?? 0) + (data?.contributions[b.id] ?? 0);
+    return projectMonthlyNeed(b, surplus, savedNow - movedThisCycle, now);
   };
 
   // Local state: editable amounts per bucket + extra debt payment + "keep in account"
@@ -156,10 +156,10 @@ export function IncomeAllocationSuggestion({
     if (!data || !open) return;
     const surplus = allocatable;
     const missingPerBucket = data.buckets.map((b) => {
-      const monthly = computeMonthly(b, surplus);
       const alreadyMoved = data.allocations
         .filter((a) => a.bucket_id === b.id)
         .reduce((s, a) => s + Number(a.amount), 0);
+      const monthly = computeMonthly(b, surplus, alreadyMoved);
       const missing = Math.max(0, monthly - alreadyMoved);
       return { b, missing };
     });

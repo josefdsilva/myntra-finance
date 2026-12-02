@@ -1,3 +1,5 @@
+import { projectContributionsQuery } from "@/lib/household-queries";
+import { projectMonthlyNeed } from "@/lib/project-need";
 import { pageMeta } from "@/lib/route-meta";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -385,29 +387,18 @@ function AnalysisPage() {
         .order("created_at", { ascending: true });
       const monthlyIncome = (incomesRows ?? []).reduce((s, r) => s + Number(r.monthly_amount), 0);
       const surplus = Math.max(0, monthlyIncome - baseline);
-      function monthsUntil(dateStr: string | null): number {
-        if (!dateStr) return 0;
-        const target = new Date(dateStr);
-        const n = new Date();
-        const m =
-          (target.getFullYear() - n.getFullYear()) * 12 +
-          (target.getMonth() - n.getMonth()) +
-          (target.getDate() >= n.getDate() ? 0 : -1) +
-          1;
-        return Math.max(1, m);
-      }
-      type BucketAlloc = {
-        target_type: string;
-        target_value: number | string;
-        target_deadline: string | null;
-      };
-      const totalAllocated = ((buckets ?? []) as BucketAlloc[]).reduce((s, b) => {
-        const v = Number(b.target_value);
-        if (b.target_type === "pct_surplus") return s + (surplus * v) / 100;
-        if (b.target_type === "fixed_monthly") return s + v;
-        if (b.target_type === "fixed_yearly") return s + v / 12;
-        return s + v / monthsUntil(b.target_deadline);
-      }, 0);
+      // Dated goals only need the gap still to save, not the whole target.
+      const contributions = await projectContributionsQuery(householdId!).queryFn();
+      const totalAllocated = (buckets ?? []).reduce(
+        (s, b) =>
+          s +
+          projectMonthlyNeed(
+            b,
+            surplus,
+            Number(b.initial_balance ?? 0) + (contributions[b.id] ?? 0),
+          ),
+        0,
+      );
       const unallocated = Math.max(0, surplus - totalAllocated);
       return {
         cycle,

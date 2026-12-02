@@ -8,6 +8,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { contributionsByProject } from "@/lib/project-need";
 
 const FRESH = 60_000;
 
@@ -24,6 +25,7 @@ export function invalidateHouseholdData(qc: QueryClient) {
     // after an add/delete until a manual refresh.
     ["household"],
     ["household-buckets"],
+    ["household-project-contributions"],
     ["household-incomes"],
     ["household-fixed-expenses"],
     ["household-debts"],
@@ -52,6 +54,31 @@ export function bucketsQuery(householdId: string) {
       return data ?? [];
     },
     staleTime: FRESH,
+  };
+}
+
+/**
+ * Money added to each project since tracking began (funding + net transfers).
+ * Together with a project's starting balance this is what it holds today.
+ * Never served stale: a balance drives how much is still asked for.
+ */
+export function projectContributionsQuery(householdId: string) {
+  return {
+    queryKey: ["household-project-contributions", householdId] as const,
+    queryFn: async () => {
+      const [allocs, moves] = await Promise.all([
+        supabase.from("bucket_allocations").select("bucket_id, amount").eq("household_id", householdId),
+        supabase
+          .from("account_movements")
+          .select("amount, to_type, from_type, to_id, from_id")
+          .eq("household_id", householdId)
+          .or("to_type.eq.bucket,from_type.eq.bucket"),
+      ]);
+      if (allocs.error) throw allocs.error;
+      if (moves.error) throw moves.error;
+      return contributionsByProject(allocs.data ?? [], moves.data ?? []);
+    },
+    staleTime: 0,
   };
 }
 

@@ -1,3 +1,4 @@
+import { projectMonthlyNeed, contributionsByProject } from "@/lib/project-need";
 import type * as React from "react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -241,6 +242,7 @@ export function useHouseholdIssues(householdId: string): IssuesResult {
         { count: estVar },
         { data: debtsDetail },
         { data: bucketMoves },
+        { data: allTimeMoves },
       ] = await Promise.all([
         qc.fetchQuery(bucketsQuery(householdId)),
         qc.fetchQuery(incomesQuery(householdId)),
@@ -306,6 +308,11 @@ export function useHouseholdIssues(householdId: string): IssuesResult {
           .eq("to_type", "bucket")
           .gte("created_at", cycleStartIso!)
           .lt("created_at", cycleEndIso!),
+        supabase
+          .from("account_movements")
+          .select("amount, to_type, from_type, to_id, from_id")
+          .eq("household_id", householdId)
+          .or("to_type.eq.bucket,from_type.eq.bucket"),
       ]);
       // When was anything last added? Drives the gentle "time to update" nudge.
       const { data: lastEntry } = await supabase
@@ -315,10 +322,9 @@ export function useHouseholdIssues(householdId: string): IssuesResult {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      const allTimeTotals: Record<string, number> = {};
-      for (const r of allTimeAllocations ?? []) {
-        allTimeTotals[r.bucket_id] = (allTimeTotals[r.bucket_id] ?? 0) + Number(r.amount);
-      }
+      // What each project gained since tracking began: funding AND net transfers,
+      // the same balance the Projects screen shows.
+      const allTimeTotals = contributionsByProject(allTimeAllocations ?? [], allTimeMoves ?? []);
       return {
         lastEntryAt: (lastEntry?.created_at as string | null) ?? null,
         buckets,
@@ -628,13 +634,18 @@ export function useHouseholdIssues(householdId: string): IssuesResult {
       1;
     return Math.max(1, m);
   }
-  const totalAllocated = data.buckets.reduce((s, b) => {
-    const v = Number(b.target_value);
-    if (b.target_type === "pct_surplus") return s + (surplus * v) / 100;
-    if (b.target_type === "fixed_monthly") return s + v;
-    if (b.target_type === "fixed_yearly") return s + v / 12;
-    return s + v / monthsUntil(b.target_deadline);
-  }, 0);
+  // Dated goals only need the gap still to save, not the whole target.
+  const totalAllocated = data.buckets.reduce(
+    (s, b) =>
+      s +
+      projectMonthlyNeed(
+        b,
+        surplus,
+        Number(b.initial_balance ?? 0) + (data.allTimeTotals[b.id] ?? 0),
+        now,
+      ),
+    0,
+  );
   const unallocated = surplus - totalAllocated;
 
   if (data.buckets.length && surplus > 0 && totalAllocated > surplus + 0.5) {
