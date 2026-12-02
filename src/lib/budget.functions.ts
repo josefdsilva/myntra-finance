@@ -151,6 +151,30 @@ export const setExpenseIntent = createServerFn({ method: "POST" })
     return row;
   });
 
+// Move a recorded expense to another category. The name is normalised the same
+// way household categories are stored (trimmed, lowercased). RLS scopes the
+// update to the caller's households.
+export const setExpenseCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        category: z.string().trim().toLowerCase().min(1).max(60),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: row, error } = await context.supabase
+      .from("expenses")
+      .update({ category: data.category })
+      .eq("id", data.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return row;
+  });
+
 // Set an expense's labels (free-text tags). Normalised (lowercased, deduped,
 // capped at 20). RLS scopes the update to the caller's households.
 export const setExpenseLabels = createServerFn({ method: "POST" })

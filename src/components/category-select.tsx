@@ -44,7 +44,9 @@ export function CategorySelect({
   const t = useT();
   const { names } = useCategoryNames(householdId);
   const { add } = useCategoryMutations(householdId);
-  const options = names.length ? names : fallback;
+  const base = names.length ? names : fallback;
+  // Keep the current value selectable even when it is no longer in the list.
+  const options = value && !base.includes(value) ? [value, ...base] : base;
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
 

@@ -11,6 +11,7 @@ import {
   deleteExpense,
   addExpensesBulk,
   setExpenseIntent,
+  setExpenseCategory,
   setExpenseLabels,
 } from "@/lib/budget.functions";
 import { resolveIntent, INTENT_LEVELS, intentLabelKey, type IntentLevel } from "@/lib/intent";
@@ -57,6 +58,7 @@ export const Route = createFileRoute("/_authenticated/expenses")({
 });
 
 import { useCategoryNames } from "@/hooks/use-categories";
+import { CategorySelect } from "@/components/category-select";
 import { useRecentLabels } from "@/hooks/use-labels";
 
 function ExpensesPage() {
@@ -347,7 +349,7 @@ function ExpensesPage() {
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="font-medium truncate">{e.merchant || e.note || e.category}</p>
                       <p className="text-xs text-muted-foreground">
-                        {fmtDateTime(e.occurred_at)} · {e.category}
+                        {fmtDateTime(e.occurred_at)}
                         {isIncome ? t("exp.receivedSuffix") : ""} ·{" "}
                         <span className="capitalize">{e.source.replace("_", " ")}</span>
                       </p>
@@ -367,6 +369,15 @@ function ExpensesPage() {
                               {l}
                             </button>
                           ))}
+                        <ExpenseCategorySelect
+                          id={e.id}
+                          householdId={householdId}
+                          value={e.category}
+                          onChanged={() => {
+                            refetch();
+                            qc.invalidateQueries({ queryKey: ["dashboard"] });
+                          }}
+                        />
                         {!isIncome && (
                           <IntentSelect
                             id={e.id}
@@ -432,6 +443,51 @@ function ExpensesPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/**
+ * Inline category picker for one recorded expense. Saves as soon as a category
+ * is picked (or created in place) and shows the new value straight away.
+ */
+function ExpenseCategorySelect({
+  id,
+  householdId,
+  value,
+  onChanged,
+}: {
+  id: string;
+  householdId: string | undefined;
+  value: string;
+  onChanged: () => void;
+}) {
+  const t = useT();
+  const setCategory = useServerFn(setExpenseCategory);
+  const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  return (
+    <CategorySelect
+      {...(householdId ? { householdId } : {})}
+      value={pending ?? value}
+      disabled={saving}
+      ariaLabel={t("exp.categoryLabel")}
+      className="max-w-56"
+      triggerClassName="h-7 w-auto max-w-40 shrink-0 gap-1 border-none bg-muted/60 px-2 text-xs text-muted-foreground"
+      onChange={async (v) => {
+        if (v === value) return;
+        setSaving(true);
+        setPending(v);
+        try {
+          await setCategory({ data: { id, category: v } });
+          onChanged();
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : t("common.error"));
+        } finally {
+          setSaving(false);
+          setPending(null);
+        }
+      }}
+    />
   );
 }
 

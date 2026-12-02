@@ -1184,6 +1184,7 @@ const en = {
   // --- Expenses
   "exp.title": "Expenses",
   "exp.removedToast": "Removed",
+  "exp.categoryLabel": "Category",
   "exp.allLabels": "All labels",
   "exp.filterByLabel": 'Filter by "{label}"',
   "exp.editLabels": "Edit labels",
@@ -2676,6 +2677,7 @@ const pt: Record<BaseKey, string> = {
 
   "exp.title": "Despesas",
   "exp.removedToast": "Removido",
+  "exp.categoryLabel": "Categoria",
   "exp.allLabels": "Todas as etiquetas",
   "exp.filterByLabel": 'Filtrar por "{label}"',
   "exp.editLabels": "Editar etiquetas",
@@ -4160,6 +4162,7 @@ const es: Record<BaseKey, string> = {
 
   "exp.title": "Gastos",
   "exp.removedToast": "Eliminado",
+  "exp.categoryLabel": "Categoría",
   "exp.allLabels": "Todas las etiquetas",
   "exp.filterByLabel": 'Filtrar por "{label}"',
   "exp.editLabels": "Editar etiquetas",
@@ -5651,6 +5654,7 @@ const de: Record<BaseKey, string> = {
 
   "exp.title": "Ausgaben",
   "exp.removedToast": "Entfernt",
+  "exp.categoryLabel": "Kategorie",
   "exp.allLabels": "Alle Labels",
   "exp.filterByLabel": 'Nach "{label}" filtern',
   "exp.editLabels": "Labels bearbeiten",
@@ -7142,6 +7146,7 @@ const fr: Record<BaseKey, string> = {
 
   "exp.title": "Dépenses",
   "exp.removedToast": "Supprimé",
+  "exp.categoryLabel": "Catégorie",
   "exp.allLabels": "Toutes les étiquettes",
   "exp.filterByLabel": "Filtrer par « {label} »",
   "exp.editLabels": "Modifier les étiquettes",
